@@ -151,6 +151,7 @@ export function Hero() {
             {/* Soft background aura */}
             <div className="absolute -inset-4 bg-gradient-to-tr from-[#B45309]/20 via-[#135D18]/15 to-amber-200/20 rounded-[3rem] blur-2xl -z-10" />
 
+
             {/* Main Showcase Card Container */}
             <motion.div
               initial={{ opacity: 0, scale: 0.94, y: 24 }}
