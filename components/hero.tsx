@@ -162,7 +162,7 @@ export function Hero() {
               <div className="relative rounded-3xl sm:rounded-[2.5rem] overflow-hidden border-4 border-white shadow-2xl bg-stone-900 group">
                 <div className="relative aspect-[4/5] sm:aspect-[4/4.8] w-full">
                   <Image
-                    src="/hero-jaggery-honey.png"
+                    src="/hero.jpeg"
                     alt="Authentic organic date palm jaggery and pure raw honey - Aponkuthi"
                     fill
                     priority

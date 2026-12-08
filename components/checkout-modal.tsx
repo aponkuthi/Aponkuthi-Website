@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
-import { motion } from "framer-motion";
+import React, { useState, useEffect, useCallback } from "react";
+import { motion, AnimatePresence } from "framer-motion";
 import {
   X,
   Truck,
@@ -105,12 +105,12 @@ export function CheckoutModal() {
     return Object.keys(newErrors).length === 0;
   };
 
-  const handleConfirmOrder = (e: React.FormEvent) => {
+  const handleConfirmOrder = async (e: React.FormEvent) => {
     e.preventDefault();
 
     if (items.length === 0) {
       toast.error("Your cart is empty", {
-        description: "Please select your Jaggery products first.",
+        description: "Please select your products first.",
       });
       return;
     }
@@ -122,75 +122,128 @@ export function CheckoutModal() {
 
     setIsSubmitting(true);
 
-    // Simulate instant secure order placement
-    setTimeout(() => {
-      const generatedOrderId = `AK-${new Date().getFullYear()}-${Math.floor(
-        1000 + Math.random() * 9000
-      )}`;
+    const payloadItems = items.map((i) => ({
+      id: i.id,
+      name: i.name,
+      weight: i.weight,
+      price: i.price,
+      quantity: i.quantity,
+    }));
+
+    try {
+      const response = await fetch("/api/orders", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          fullName: fullName.trim(),
+          phone: phone.trim(),
+          address: address.trim(),
+          deliveryZone,
+          notes: notes.trim(),
+          items: payloadItems,
+        }),
+      });
+
+      const data = (await response.json()) as {
+        success?: boolean;
+        orderId?: string;
+        subtotal?: number;
+        deliveryFee?: number;
+        grandTotal?: number;
+        error?: string;
+      };
+
+      if (!response.ok || !data.success || !data.orderId) {
+        toast.error("Could not place order", {
+          description:
+            data.error || "Please try again or order directly via WhatsApp.",
+        });
+        setIsSubmitting(false);
+        return;
+      }
 
       const orderData: OrderConfirmationData = {
-        orderId: generatedOrderId,
+        orderId: data.orderId,
         fullName: fullName.trim(),
         phone: phone.trim(),
         address: address.trim(),
         deliveryZone,
         notes: notes.trim(),
-        items: items.map((i) => ({
-          id: i.id,
-          name: i.name,
-          weight: i.weight,
-          price: i.price,
-          quantity: i.quantity,
-        })),
-        subtotal,
-        deliveryFee,
-        grandTotal,
+        items: payloadItems,
+        subtotal: data.subtotal ?? subtotal,
+        deliveryFee: data.deliveryFee ?? deliveryFee,
+        grandTotal: data.grandTotal ?? grandTotal,
       };
 
+      // Clear cart & form immediately after successful order placement
+      clearCart();
+      setFullName("");
+      setPhone("");
+      setAddress("");
+      setNotes("");
+      setErrors({});
       setConfirmedOrder(orderData);
       setIsSubmitting(false);
 
       toast.success("Order Placed Successfully!", {
-        description: `Order ID: ${generatedOrderId} • Cash on Delivery`,
+        description: `Order ID: ${data.orderId} • Cash on Delivery`,
       });
-    }, 600);
+    } catch {
+      toast.error("Network error", {
+        description:
+          "Please check your connection and try again, or order via WhatsApp.",
+      });
+      setIsSubmitting(false);
+    }
   };
 
-  const handleContinueShopping = () => {
-    clearCart();
+  const handleCloseModal = useCallback(() => {
     setConfirmedOrder(null);
-    setFullName("");
-    setPhone("");
-    setAddress("");
-    setNotes("");
     setErrors({});
     closeCheckout();
-  };
+  }, [closeCheckout]);
 
-  if (!isCheckoutOpen) return null;
+  useEffect(() => {
+    if (!isCheckoutOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !isSubmitting) {
+        handleCloseModal();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isCheckoutOpen, isSubmitting, handleCloseModal]);
 
   return (
-    <div
-      onClick={(e) => {
-        if (e.target === e.currentTarget) closeCheckout();
-      }}
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs overflow-y-auto overscroll-contain"
-    >
-      <motion.div
-        initial={{ opacity: 0, scale: 0.95, y: 15 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.95 }}
-        transition={{ duration: 0.3, ease: "easeOut" }}
-        className="bg-[#FAF8F5] border border-[#E6DCCD] rounded-3xl max-w-2xl w-full max-h-[90dvh] flex flex-col my-auto overflow-hidden shadow-2xl relative text-[#1C1917]"
-      >
-        {/* Close Button */}
-        <button
-          onClick={closeCheckout}
-          className="absolute top-4 right-4 p-2 rounded-full hover:bg-stone-200/80 text-stone-500 transition-colors z-30 cursor-pointer"
-          aria-label="Close checkout"
+    <AnimatePresence>
+      {isCheckoutOpen && (
+        <div
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !isSubmitting) {
+              handleCloseModal();
+            }
+          }}
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs overflow-y-auto overscroll-contain"
         >
-          <X className="size-5" />
-        </button>
+          <motion.div
+            initial={{ opacity: 0, scale: 0.95, y: 15 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.95, y: 15 }}
+            transition={{ duration: 0.25, ease: "easeOut" }}
+            className="bg-[#FAF8F5] border border-[#E6DCCD] rounded-3xl max-w-2xl w-full max-h-[90dvh] flex flex-col my-auto overflow-hidden shadow-2xl relative text-[#1C1917]"
+          >
+            {/* Close Button */}
+            <button
+              type="button"
+              onClick={handleCloseModal}
+              disabled={isSubmitting}
+              className="absolute top-4 right-4 p-2 rounded-full hover:bg-stone-200/80 text-stone-500 transition-colors z-30 cursor-pointer disabled:opacity-40"
+              aria-label="Close checkout"
+            >
+              <X className="size-5" />
+            </button>
 
         {confirmedOrder ? (
           /* Celebratory Order Confirmation Screen */
@@ -213,15 +266,15 @@ export function CheckoutModal() {
                 Order Confirmed • Cash on Delivery
               </span>
               <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#1C1917]">
-                Alhamdulillah! Your Gur is Being Packed
+                Alhamdulillah! Your Order is Confirmed
               </h2>
               <p className="text-xs sm:text-sm text-[#57534E] max-w-md mx-auto">
                 Thank you,{" "}
                 <strong className="text-[#1C1917] font-semibold">
                   {confirmedOrder.fullName}
                 </strong>
-                . Our rural Gachi collection team has received your order and will dispatch
-                it in leak-proof packaging.
+                . Our APONKUTHI team has received your order and will dispatch
+                it safely in hygienic packaging.
               </p>
             </div>
 
@@ -301,8 +354,9 @@ export function CheckoutModal() {
             {/* Action */}
             <div className="pt-2">
               <Button
-                onClick={handleContinueShopping}
-                className="bg-[#135D18] hover:bg-[#0e4913] text-white rounded-full px-8 py-3.5 text-sm font-semibold shadow-md w-full sm:w-auto"
+                type="button"
+                onClick={handleCloseModal}
+                className="bg-[#135D18] hover:bg-[#0e4913] text-white rounded-full px-8 py-3.5 text-sm font-semibold shadow-md w-full sm:w-auto cursor-pointer"
               >
                 Continue Shopping &amp; Explore More
               </Button>
@@ -317,10 +371,10 @@ export function CheckoutModal() {
                 <span>Express Cash On Delivery</span>
               </div>
               <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#1C1917]">
-                Complete Your Gur Order
+                Complete Your Order
               </h2>
               <p className="text-xs text-[#57534E]">
-                No advance payment needed. Pay safely in cash when your fresh winter jaggery arrives.
+                No advance payment needed. Pay safely in cash when your fresh organic products arrive.
               </p>
             </div>
 
@@ -540,7 +594,9 @@ export function CheckoutModal() {
             </form>
           </div>
         )}
-      </motion.div>
-    </div>
+          </motion.div>
+        </div>
+      )}
+    </AnimatePresence>
   );
 }

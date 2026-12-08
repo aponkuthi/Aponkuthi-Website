@@ -37,27 +37,14 @@ interface CartContextType {
   grandTotal: number;
 }
 
-const CART_STORAGE_KEY = "aponkuthi_cart_items_v2";
+const CART_STORAGE_KEY = "aponkuthi_cart_items_v3";
+const LEGACY_CART_STORAGE_KEY = "aponkuthi_cart_items_v2";
 const ZONE_STORAGE_KEY = "aponkuthi_delivery_zone_v2";
 
 const CartContext = createContext<CartContextType | undefined>(undefined);
 
-const DEFAULT_INITIAL_ITEMS: CartItem[] = [
-  {
-    id: "patali-gur-1kg",
-    productId: "patali-gur",
-    name: "Khejurer Patali Gur (Solid Date Palm Jaggery)",
-    weight: "1kg",
-    price: 520,
-    quantity: 1,
-    image:
-      "https://images.unsplash.com/photo-1558642452-9d2a7deb7f62?auto=format&fit=crop&q=80&w=600",
-    tag: "Best Value",
-  },
-];
-
 export function CartProvider({ children }: { children: React.ReactNode }) {
-  const [items, setItems] = useState<CartItem[]>(DEFAULT_INITIAL_ITEMS);
+  const [items, setItems] = useState<CartItem[]>([]);
   const [deliveryZone, setDeliveryZone] = useState<DeliveryZone>("inside_dhaka");
   const [isOpen, setIsOpen] = useState(false);
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
@@ -67,6 +54,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const timer = setTimeout(() => {
       try {
+        localStorage.removeItem(LEGACY_CART_STORAGE_KEY);
         const savedCart = localStorage.getItem(CART_STORAGE_KEY);
         if (savedCart) {
           const parsed = JSON.parse(savedCart);

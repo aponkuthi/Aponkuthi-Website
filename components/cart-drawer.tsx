@@ -91,13 +91,18 @@ export function CartDrawer() {
                     key={item.id}
                     className="p-3.5 rounded-2xl bg-white border border-[#E6DCCD] shadow-xs hover:border-[#135D18]/30 transition-all flex gap-3.5"
                   >
-                    <div className="relative size-20 rounded-xl overflow-hidden shrink-0 border border-stone-200/80 bg-stone-100">
-                      <Image
-                        src={item.image}
-                        alt={item.name}
-                        fill
-                        className="object-cover"
-                      />
+                    <div className="relative size-20 rounded-xl overflow-hidden shrink-0 border border-stone-200/80 bg-stone-100 flex items-center justify-center">
+                      {item.image ? (
+                        <Image
+                          src={item.image}
+                          alt={item.name}
+                          fill
+                          sizes="80px"
+                          className="object-cover"
+                        />
+                      ) : (
+                        <ShoppingBag className="size-7 text-[#135D18]/60" />
+                      )}
                     </div>
 
                     <div className="flex-1 flex flex-col justify-between min-w-0">
